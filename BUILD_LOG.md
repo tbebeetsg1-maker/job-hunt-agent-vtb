@@ -12,7 +12,19 @@ Time tracked task-by-task in a live tracker. Times are estimated from session ti
 | Nov 16, 2026 | 52m | 2h 01m |
 | Nov 18, 2026 | 1h 03m | 3h 04m |
 | Nov 19, 2026 | 49m | 3h 53m |
-| Nov 23, 2026 | 2h 06m | **5h 59m** |
+| Nov 23, 2026 | 2h 06m | 5h 59m |
+| Dec 1, 2026 | 3h 55m | **9h 54m** |
+
+## ⏱️ Run Log
+
+How long the agent takes to run, and what each run did. Run times come from n8n's own execution records. Starting Dec 2, each daily report also writes a row to the `report_log` table automatically.
+
+| Date | Type | Alert emails | Jobs found | Unique jobs scored | New jobs saved | Run time |
+|---|---|---|---|---|---|---|
+| Dec 1, 2026 | Manual backlog run (Nov 21 – Dec 1) | 75 | 743 | 309 | 300 | 39 min |
+| Dec 1, 2026 | Manual catch-up run (Nov 17 – 21) | 16 | 136 | 127 | 58 | 13.5 min |
+
+**Cost:** the only paid service is the OpenAI API (n8n, Docker, PostgreSQL, Gmail API, JIRA and GitHub are free). The project uses its own OpenAI project key, so its cost can be read from OpenAI's Usage page. *Cost so far: to be added.*
 
 ---
 
@@ -147,3 +159,36 @@ docker run -d --name n8n --restart unless-stopped -p 5678:5678 -e GENERIC_TIMEZO
 - **Plan change:** the Power Automate Desktop weekly Excel export is now part of the core build, not extra credit.
 
 **Day 5 time:** about 2 hours 6 minutes · **Running total:** about 5 hours 59 minutes
+
+---
+
+## Day 6: Tuesday, Dec 1, 2026
+
+### AI match scoring (10:11 – 10:49 AM)
+- Reconnected Gmail. **Fix:** the sign-in only works when n8n is opened at `localhost:5678`; opening it at `127.0.0.1:5678` gives "Unauthorized", because Chrome treats them as different sites.
+- Added **Remove repeat jobs** (by `job_key`), so the AI scores each job only once.
+- Added **AI – Score jobs** (`gpt-6-luna`, strict JSON schema): a 0–100 `match_score`, a `lane` (Primary = AI automation roles, Safety = Data Analyst roles) and a one-line `match_reason`. The candidate profile was rebuilt from my actual resume.
+
+### Save, trash and the first real run (10:49 – 11:57 AM)
+- **Migration 04:** added the `lane` column.
+- **Save jobs to DB:** a parameterized `INSERT … ON CONFLICT (job_key) DO NOTHING`, so a repeat job never overwrites an existing one, and no SQL injection is possible.
+- **Move alerts to Trash:** Gmail's trash API, called only after the jobs are saved. **Broke:** 75 requests at once got a "too many requests" error. **Fix:** send one at a time with automatic retry.
+- **Backlog cleared:** 91 alert emails → 879 listings → 358 new jobs saved, and every alert moved to Trash.
+
+### Daily report email (1:39 – 3:20 PM)
+- **Get report data** (one SQL query) → **Build report email** (HTML) → **Send daily report** (Gmail).
+- **Any alerts?** fork: the report is still sent on days with no new alerts.
+- **Design (with JGV2):** 12 dark, high-contrast monthly themes, a green 🟢 APPLY badge on every job, and a "Today at a Glance" summary. I removed the pipeline section because nothing updates job statuses yet.
+- **Migration 05 (`reported_at`) = a daily queue:** each email shows the 10 best AI Automation jobs + 5 Data Analyst jobs I haven't seen yet, then marks them as shown. Every job appears exactly once, and leftovers roll to the next day.
+- **Error Alerts** workflow: emails me if a scheduled run fails.
+
+### Running on its own (3:50 – 4:13 PM)
+- **Migration 06 (`report_log`):** one row per day a report is sent.
+- **Self-healing schedule:** runs every hour from 8am to 8pm, but first checks *"Has a report already gone out today?"* If yes, it stops in about a second. If my PC is turned on late, the agent still runs within the hour, with only one report per day.
+- Search window widened to **14 days**, so a vacation never drops alerts.
+- Docker Desktop starts at sign-in, and both containers restart automatically.
+
+### Power Automate prep (4:13 – 4:18 PM)
+- Confirmed the database is reachable only from this PC (`127.0.0.1:5432`), and installed the PostgreSQL ODBC driver for Power Automate Desktop.
+
+**Day 6 time:** about 3 hours 55 minutes · **Running total:** about 9 hours 54 minutes
