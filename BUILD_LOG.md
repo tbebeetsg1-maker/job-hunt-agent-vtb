@@ -24,7 +24,7 @@ How long the agent takes to run, and what each run did. Run times come from n8n'
 | Dec 1, 2026 | Manual backlog run (Nov 21 – Dec 1) | 75 | 743 | 309 | 300 | 39 min |
 | Dec 1, 2026 | Manual catch-up run (Nov 17 – 21) | 16 | 136 | 127 | 58 | 13.5 min |
 
-**Cost:** the only paid service is the OpenAI API (n8n, Docker, PostgreSQL, Gmail API, JIRA and GitHub are free). The project uses its own OpenAI project key, so its cost can be read from OpenAI's Usage page. *Cost so far: to be added.*
+**Cost:** the only paid service is the OpenAI API (n8n, Docker, PostgreSQL, Gmail API, JIRA and GitHub are free). The project uses its own OpenAI project key, so its cost can be read from OpenAI's Usage page. **Cost so far: $0.18** (Nov 23 – Dec 1: 724 OpenAI requests, about 911K tokens, from the `job-hunt-agent` key, including the full backlog of 91 alert emails). That works out to roughly 1–2 cents for a typical day of new alerts.
 
 ---
 
