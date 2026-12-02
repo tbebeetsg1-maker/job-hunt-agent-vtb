@@ -31,7 +31,7 @@ Job alerts from LinkedIn, Indeed, Dice and Monster were flooding my inbox: dozen
 ## 🔄 How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[⏰ Hourly 8am–8pm] --> B{Report already<br/>sent today?}
     B -- yes --> Z[Stop]
     B -- no --> C[📬 Gmail:<br/>new job alerts]
@@ -132,8 +132,11 @@ Schema changes are versioned migrations in [`sql/`](sql/).
 ```
 ├── README.md         ← you are here
 ├── BUILD_LOG.md      ← day-by-day build log, time tracking, run log
-└── sql/              ← database setup + versioned migrations (01, 04, 05, 06)
+├── sql/              ← database setup + versioned migrations (01, 04, 05, 06)
+└── workflows/        ← n8n workflow exports (import into your own n8n)
 ```
+
+> **Using the workflows:** import the JSON files into n8n, then connect your own Gmail, OpenAI and Postgres credentials. Credentials, IDs and personal details were removed before publishing, and the scoring prompt uses a generic candidate profile; replace it with your own resume summary.
 
 ## 👩‍💻 Author
 
