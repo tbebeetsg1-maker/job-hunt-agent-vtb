@@ -13,7 +13,8 @@ Time tracked task-by-task in a live tracker. Times are estimated from session ti
 | Nov 18, 2026 | 1h 03m | 3h 04m |
 | Nov 19, 2026 | 49m | 3h 53m |
 | Nov 23, 2026 | 2h 06m | 5h 59m |
-| Dec 1, 2026 | 3h 55m | **9h 54m** |
+| Dec 1, 2026 | 3h 55m | 9h 54m |
+| Dec 2, 2026 | 2h 50m | **12h 44m** |
 
 ## ⏱️ Run Log
 
@@ -21,6 +22,7 @@ How long the agent takes to run, and what each run did. Run times come from n8n'
 
 | Date | Type | Alert emails | Jobs found | Unique jobs scored | New jobs saved | Run time |
 |---|---|---|---|---|---|---|
+| Dec 2, 2026 | First scheduled run (12:00 PM) | 8 | 70 | 64 | 24 | 2m 53s |
 | Dec 1, 2026 | Manual backlog run (Nov 21 – Dec 1) | 75 | 743 | 309 | 300 | 39 min |
 | Dec 1, 2026 | Manual catch-up run (Nov 17 – 21) | 16 | 136 | 127 | 58 | 13.5 min |
 
@@ -192,3 +194,29 @@ docker run -d --name n8n --restart unless-stopped -p 5678:5678 -e GENERIC_TIMEZO
 - Confirmed the database is reachable only from this PC (`127.0.0.1:5432`), and installed the PostgreSQL ODBC driver for Power Automate Desktop.
 
 **Day 6 time:** about 3 hours 55 minutes · **Running total:** about 9 hours 54 minutes
+
+---
+
+## Day 7: Wednesday, Dec 2, 2026
+
+### First hands-off run
+- The hourly schedule fired at **12:00 PM** on its own: 8 alert emails → 70 jobs found → 64 scored → 24 new jobs saved, report emailed, all in **2m 53s**.
+- The once-a-day guard worked: the 1 PM and 2 PM runs saw the `report_log` row and stopped in about a second.
+
+### Weekly Excel report with Power Automate Desktop
+- **Read-only database role (`pa_reader`):** can only read the `jobs` table, so the export can never change data.
+- **ODBC connection:** a Windows data source (`JobHuntDB`) using the PostgreSQL ODBC driver.
+- **Flow:** SQL query (last 7 days, score 50+) → Excel with column headers → saves `JobHunt_Week_yyyy-MM-dd.xlsx` to a reports folder (creates the folder if it's missing).
+- **Broke:** the file never saved. **Fix:** "Close Excel" was inside the If block; moved it below End.
+- **Broke:** dates showed a time of 0:00. **Fix:** format the date in SQL (`to_char`, MM/DD/YYYY, Chicago time).
+- **Schedule:** Windows Task Scheduler runs it every Monday at 11 AM (catches up if the PC was off). **Broke:** a "run this flow?" pop-up blocked it. **Fix:** a registry setting turns off the prompt, which only took effect after restarting Power Automate's background process.
+
+### Skip jobs already in the database
+- New steps before AI scoring: **Find known jobs** (one SQL query for all job keys) → **Keep only new jobs** → **Any new jobs?** Jobs already saved are no longer sent to OpenAI, so daily runs are faster and cheaper. To verify on the first run with new alerts.
+
+### Portfolio
+- README: flow diagram, screenshots (daily email, weekly Excel, n8n canvas), SQL migrations and both workflows exported without credentials or personal details.
+- **Cloud-ready, by choice:** documented how it would move to AWS EC2, but kept it on my PC to keep the cost at $0.
+- Added the project to my resume, LinkedIn and GitHub profile.
+
+**Day 7 time:** about 2 hours 50 minutes · **Running total:** about 12 hours 44 minutes
