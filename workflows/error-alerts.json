@@ -1,0 +1,57 @@
+{
+  "name": "Job Hunt Agent – Error Alerts",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "7f11f8f1-44a9-4dc3-b660-5dee61fbc587",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "sendTo": "you@example.com",
+        "subject": "⚠️ Job Hunt Agent failed",
+        "message": "=The Job Hunt Agent run failed.  Step that failed: {{ $json.execution.lastNodeExecuted }} Error: {{ $json.execution.error.message }} Time: {{ $now.setZone('America/Chicago').toFormat('ccc, LLL d h:mm a') }}  Common fixes: - Gmail error → reconnect the Gmail credential (it expires about every 7 days) - OpenAI error → check API credit/status - Database error → make sure Docker is running",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "ee85494e-4ff0-40b9-99f5-77b2736a8798",
+      "name": "Send a message",
+      "credentials": {
+        "gmailOAuth2": {
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "pinData": {}
+}
