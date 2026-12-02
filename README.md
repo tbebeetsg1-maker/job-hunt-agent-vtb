@@ -1,2 +1,141 @@
-# job-hunt-agent-vtb
-AI job hunt agent: n8n reads job alert emails, OpenAI scores each posting against my resume, results saved to a SQL database with a daily top-matches email.
+# 🤖 Job Hunt Agent
+
+**An AI agent that reads my job alert emails, scores every posting against my resume, and sends me one themed daily email with the jobs worth applying to, fully hands-off.**
+
+Built with **n8n** (self-hosted in Docker), the **OpenAI API**, **PostgreSQL**, **Gmail**, and **Power Automate Desktop**, tracked on a **JIRA** Kanban board.
+
+> **Status:** Live and running daily since Dec 2, 2026 · Extra credit in progress (AWS EC2 deploy, Power BI comparison)
+
+---
+
+## 💡 The problem
+
+Job alerts from LinkedIn, Indeed, Dice and Monster were flooding my inbox: dozens of emails a day, hundreds of listings, mostly repeats and poor fits. Reading them all by hand took real time, and good matches got buried.
+
+## ✅ What the agent does
+
+1. **Reads** new job alert emails from Gmail (LinkedIn, Indeed, Dice, Monster)
+2. **Extracts** every job listing with AI (title, company, location, work type, salary, apply link)
+3. **Verifies** every apply link: the AI returns a link *number*, and code looks up the real URL, so the AI can never invent or miscopy a link
+4. **Removes repeats** (the same job across several alerts) and **skips jobs already in the database** before scoring
+5. **Scores** each new job 0–100 against my resume and target roles, assigns a lane (**Primary** = AI automation roles, **Safety** = Data Analyst roles), and explains why in one sentence
+6. **Saves** everything to PostgreSQL with duplicate protection
+7. **Moves processed alerts to Trash**, only *after* their jobs are safely saved
+8. **Emails me one daily report**: the 10 best AI automation jobs + 5 best Data Analyst jobs **I haven't seen yet**, with apply links
+9. **Exports a weekly Excel report** (Power Automate Desktop) every Monday
+
+**Human in the loop:** the agent never applies for me. It sorts and recommends; I decide.
+
+---
+
+## 🔄 How it works
+
+```mermaid
+flowchart LR
+    A[⏰ Hourly 8am–8pm] --> B{Report already<br/>sent today?}
+    B -- yes --> Z[Stop]
+    B -- no --> C[📬 Gmail:<br/>new job alerts]
+    C --> D[🧹 Clean emails<br/>label links]
+    D --> E[🤖 AI: extract jobs]
+    E --> F[🔗 Verify links]
+    F --> G[Remove repeats]
+    G --> H{Already in<br/>database?}
+    H -- new --> I[🤖 AI: score 0–100<br/>vs my resume]
+    I --> J[(🐘 PostgreSQL)]
+    H -- known --> K
+    J --> K[🗑️ Trash processed alerts]
+    K --> L[📧 Daily report email]
+    L --> M[Mark jobs as shown<br/>+ log the run]
+    J -. weekly .-> N[📊 Power Automate:<br/>Excel report]
+```
+
+### Built to run unattended
+- **Self-healing schedule:** runs every hour from 8am to 8pm but sends **only one report a day**. If my laptop is off in the morning, the agent catches up within an hour of turning it on.
+- **Daily queue:** each job appears in exactly one report (`reported_at`). Leftovers roll forward to the next day, so nothing is lost and nothing repeats.
+- **Vacation-proof:** a 14-day search window and the queue mean a week offline loses nothing.
+- **Error alerts:** a separate n8n workflow emails me if a scheduled run fails.
+- **Auto-start:** Docker Desktop and both containers start automatically with Windows.
+
+---
+
+## 📧 The daily report
+
+- **Today at a Glance:** jobs to apply to today, alert emails read, new jobs saved, new Strong Fits, Strong Fits still in the queue
+- **⭐ Top AI Automation Jobs — APPLY** and **🛟 Data Analyst Backup Jobs — APPLY**, each with a score badge, salary when listed, and *"Why it matches"*
+- **12 monthly themes:** dark, high-contrast colors and seasonal emojis that change automatically (🎄 in December, 💕 in February…), while the green 🟢 APPLY badges always keep their meaning
+
+*Screenshots: coming soon*
+
+---
+
+## 🧰 Tech stack
+
+| Area | Tools |
+|---|---|
+| Automation | **n8n** (self-hosted), **Power Automate Desktop**, Windows Task Scheduler |
+| AI | **OpenAI API** (`gpt-6-luna`), strict JSON-schema structured outputs |
+| Data | **PostgreSQL 17**, versioned SQL migrations, ODBC |
+| Infrastructure | **Docker Desktop** on WSL2 (Ubuntu), private Docker network |
+| Integrations | Gmail API (Google Cloud OAuth 2.0), Gmail REST via HTTP Request |
+| Project management | **JIRA** Kanban (built via the Jira REST API), GitHub build log |
+| Languages | JavaScript (n8n Code nodes), SQL, PowerShell |
+
+---
+
+## 🔒 Security choices
+
+- n8n and PostgreSQL run on a **private Docker network**, bound to `127.0.0.1` only, so nothing is reachable from outside this PC
+- API keys and passwords live only in **n8n's encrypted credential vault**, never in code or GitHub
+- A **project-scoped OpenAI key**, so usage and cost are tracked per project
+- **Parameterized SQL** everywhere (no SQL injection)
+- Power Automate connects with a **read-only database login** (`SELECT` on one table only, read-only sessions) through a Windows DSN, so the password never appears in the flow
+
+---
+
+## 🗄️ Database
+
+| Table | Purpose |
+|---|---|
+| `jobs` | Every job found: fingerprint (`job_key`, unique), details, apply link, AI score, lane, reason, status, fit label (generated), `reported_at` |
+| `target_roles` | My target job titles (Primary and Safety lanes) |
+| `report_log` | One row per daily report: trigger type, emails read, new jobs saved, jobs shown |
+
+Schema changes are versioned migrations in [`sql/`](sql/).
+
+---
+
+## 📈 Results so far
+
+| Metric | Value |
+|---|---|
+| Alert emails processed | 99 |
+| Unique jobs tracked | 415 |
+| Typical daily run | **~3 minutes**, fully automatic |
+| Initial backlog run (75 emails, 743 listings) | 39 minutes |
+| **Total OpenAI cost** (build + backlog) | **$0.18** (about 1–2¢ per typical day) |
+| **Build time** | ~11.5 hours ([BUILD_LOG.md](BUILD_LOG.md)) |
+
+---
+
+## 🧠 What I learned
+
+- **Trust but verify AI output.** The AI sometimes invented or miscopied URLs, so I replaced every link with a numbered label and resolved the real URL in code.
+- **Design for real life.** My laptop isn't on at a fixed time, so the schedule checks hourly and remembers whether today's report already went out.
+- **Respect API limits.** Trashing 75 emails at once hit Gmail's rate limit; one at a time with automatic retry fixed it.
+- **Least privilege.** Every tool gets only the access it needs, like the read-only database login for Power Automate.
+- **Measure everything.** I tracked build time, run time and cost from day one.
+
+---
+
+## 📂 Repository
+
+```
+├── README.md         ← you are here
+├── BUILD_LOG.md      ← day-by-day build log, time tracking, run log
+└── sql/              ← database setup + versioned migrations (01, 04, 05, 06)
+```
+
+## 👩‍💻 Author
+
+**Tabitha Bebee** · AI Automation Engineer | Agentic AI, Workflow Automation & Data Analytics
+[Connect with me on LinkedIn](https://www.linkedin.com/in/tabitha-bebee)
