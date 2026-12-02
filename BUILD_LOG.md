@@ -14,7 +14,7 @@ Time tracked task-by-task in a live tracker. Times are estimated from session ti
 | Nov 19, 2026 | 49m | 3h 53m |
 | Nov 23, 2026 | 2h 06m | 5h 59m |
 | Dec 1, 2026 | 3h 55m | 9h 54m |
-| Dec 2, 2026 | 2h 50m | **12h 44m** |
+| Dec 2, 2026 | 2h 25m | **12h 19m** |
 
 ## ⏱️ Run Log
 
@@ -217,6 +217,5 @@ docker run -d --name n8n --restart unless-stopped -p 5678:5678 -e GENERIC_TIMEZO
 ### Portfolio
 - README: flow diagram, screenshots (daily email, weekly Excel, n8n canvas), SQL migrations and both workflows exported without credentials or personal details.
 - **Cloud-ready, by choice:** documented how it would move to AWS EC2, but kept it on my PC to keep the cost at $0.
-- Added the project to my resume, LinkedIn and GitHub profile.
 
-**Day 7 time:** about 2 hours 50 minutes · **Running total:** about 12 hours 44 minutes
+**Day 7 time:** about 2 hours 25 minutes · **Running total:** about 12 hours 19 minutes
