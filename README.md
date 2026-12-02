@@ -64,7 +64,17 @@ flowchart TD
 - **⭐ Top AI Automation Jobs — APPLY** and **🛟 Data Analyst Backup Jobs — APPLY**, each with a score badge, salary when listed, and *"Why it matches"*
 - **12 monthly themes:** dark, high-contrast colors and seasonal emojis that change automatically (🎄 in December, 💕 in February…), while the green 🟢 APPLY badges always keep their meaning
 
-*Screenshots: coming soon*
+<p align="center"><img src="images/daily-report-email.png.png" alt="Daily report email" width="480"></p>
+
+### 📊 The weekly Excel report
+
+Every Monday, Power Automate Desktop exports the last 7 days of Strong and Potential Fit jobs (score 50+), best first, to a dated Excel file.
+
+![Weekly Excel report](images/weekly-excel-report.png.png)
+
+### 🔧 The n8n workflow
+
+![n8n workflow](images/n8n-workflow.png.png)
 
 ---
 
@@ -132,6 +142,7 @@ Schema changes are versioned migrations in [`sql/`](sql/).
 ```
 ├── README.md         ← you are here
 ├── BUILD_LOG.md      ← day-by-day build log, time tracking, run log
+├── images/           ← screenshots
 ├── sql/              ← database setup + versioned migrations (01, 04, 05, 06)
 └── workflows/        ← n8n workflow exports (import into your own n8n)
 ```
