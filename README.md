@@ -4,7 +4,7 @@
 
 Built with **n8n** (self-hosted in Docker), the **OpenAI API**, **PostgreSQL**, **Gmail**, and **Power Automate Desktop**, tracked on a **JIRA** Kanban board.
 
-> **Status:** Live and running daily since Dec 2, 2026 · Extra credit in progress (AWS EC2 deploy, Power BI comparison)
+> **Status:** Live and running daily since Dec 2, 2026 · Cloud-ready AWS design documented (kept local at $0) · Extra credit in progress: Power BI comparison
 
 ---
 
@@ -99,6 +99,22 @@ Every Monday, Power Automate Desktop exports the last 7 days of Strong and Poten
 - A **project-scoped OpenAI key**, so usage and cost are tracked per project
 - **Parameterized SQL** everywhere (no SQL injection)
 - Power Automate connects with a **read-only database login** (`SELECT` on one table only, read-only sessions) through a Windows DSN, so the password never appears in the flow
+
+---
+
+## ☁️ Cloud-ready, by choice
+
+The agent runs on my laptop in Docker, which keeps the cost at **$0**. With the hourly self-healing schedule, a laptop that's off just means the run happens later, so 24/7 hosting isn't needed for one person's job search.
+
+**If it needed to run 24/7, here's how it would move to AWS:**
+- **Compute:** one EC2 **t3.small** (2 GB RAM, enough for n8n + PostgreSQL), Ubuntu, in my own VPC
+- **Same containers:** the existing n8n and PostgreSQL Docker containers and volumes, started with Docker Compose
+- **Security:** a security group allowing only HTTPS, SSH from my IP only, and HTTPS in front of n8n
+- **Gmail sign-in:** add the server's HTTPS address as an OAuth redirect URL in Google Cloud
+- **Backups:** nightly `pg_dump` of the database to S3
+- **Cost control:** an AWS Budget alert, plus EventBridge + Lambda to stop the instance overnight (the same scheduling pattern I've already built in another project)
+
+**Estimated cost:** about $15–18/month for a t3.small running 24/7, versus $0 locally. Not worth it at this scale, but ready if the need changes.
 
 ---
 
