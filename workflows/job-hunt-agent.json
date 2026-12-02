@@ -1,0 +1,801 @@
+{
+  "name": "Job Hunt Agent",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        176,
+        -16
+      ],
+      "id": "ee905b1b-5993-4613-9c00-530adbe8feef",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "returnAll": true,
+        "simple": false,
+        "filters": {
+          "q": "(from:jobalerts-noreply@linkedin.com OR from:donotreply@jobalert.indeed.com OR (from:news@mg.monster.com subject:\"job alert\") OR (from:dice@connect.dice.com subject:\"job alert\")) newer_than:14d -in:trash -in:spam -subject:\"is now active\""
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        -112
+      ],
+      "id": "973ffd43-e163-4deb-b1a6-1c12be553e76",
+      "name": "Get job alert emails",
+      "alwaysOutputData": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node: \"Slim emails for AI\" (Run Once for All Items)\n// Keeps only what the AI needs. Every job link is swapped for a short label like [LINK 3],\n// and the exact links are saved in a \"links\" list, so the AI never has to copy a long URL.\nconst results = [];\n\nfor (const item of $input.all()) {\n  const e = item.json;\n  const fromAddr = (e.from?.value?.[0]?.address || '').toLowerCase();\n\n  const source =\n    fromAddr.includes('linkedin') ? 'LinkedIn' :\n    fromAddr.includes('indeed')   ? 'Indeed'   :\n    fromAddr.includes('dice')     ? 'Dice'     :\n    fromAddr.includes('monster')  ? 'Monster'  : 'Unknown';\n\n  const links = [];\n  const addLink = (url) => {\n    let n = links.indexOf(url) + 1;\n    if (n === 0) { links.push(url); n = links.length; }\n    return ` [LINK ${n}] `;\n  };\n\n  let text = e.text || '';\n\n  // 1) Turn job links into [LINK n] labels; drop every other link\n  text = text.replace(/<?https?:\\/\\/[^\\s<>\"]+>?/g, (raw) => {\n    const url = raw.replace(/^</, '').replace(/>$/, '');\n    let m;\n    if ((m = url.match(/indeed\\.com\\/rc\\/clk\\/dl\\?[^ ]*?jk=([a-z0-9]+)/i)))\n      return addLink(`https://www.indeed.com/viewjob?jk=${m[1]}`);\n    if (/indeed\\.com\\/pagead\\/clk/i.test(url))\n      return addLink(url); // sponsored Indeed job: keep the full link\n    if ((m = url.match(/linkedin\\.com\\/comm\\/jobs\\/view\\/(\\d+)/i)))\n      return addLink(`https://www.linkedin.com/jobs/view/${m[1]}/`);\n    if ((m = url.match(/dice\\.com\\/job-detail\\/([0-9a-f-]{36})/i)))\n      return addLink(`https://www.dice.com/job-detail/${m[1]}`);\n    if ((m = url.match(/monster\\.com\\/job-openings\\/[^?\\s]+/i)))\n      return addLink(`https://www.${m[0]}`);\n    return ''; // logos, tracking, unsubscribe, etc.\n  });\n\n  // 2) Remove invisible spacer characters and tidy whitespace\n  text = text\n    .replace(/[\\u034F\\u200B-\\u200D\\u2060\\uFEFF\\u00AD]/g, '')\n    .replace(/[ \\t]+/g, ' ')\n    .replace(/\\n\\s*\\n+/g, '\\n')\n    .trim();\n\n  // 3) Safety cap so one huge email can't blow up the AI cost\n  if (text.length > 12000) text = text.slice(0, 12000);\n\n  results.push({\n    json: {\n      email_id: e.id,\n      source,\n      subject: e.subject,\n      received_at: e.date,\n      email_text: text,\n      links,\n    },\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        -176
+      ],
+      "id": "e91af1c7-e0b1-43ef-807d-67a7db24a62f",
+      "name": "Slim emails for AI"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-6-luna",
+          "mode": "list",
+          "cachedResultName": "GPT-6-LUNA"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You extract job postings from job alert emails (LinkedIn, Indeed, Dice, Monster).\n\nEach job in the email has a label like [LINK 3] next to it.\n\nReturn ONLY valid JSON in exactly this shape:\n{\n  \"is_job_alert\": true,\n  \"jobs\": [\n    {\n      \"title\": \"\",\n      \"company\": \"\",\n      \"location\": \"\",\n      \"work_type\": \"Remote\",\n      \"salary_text\": null,\n      \"link_number\": 3\n    }\n  ]\n}\n\nRules:\n- Include every job listed in the email. Do not skip any.\n- link_number is the number from that job's [LINK n] label. Skip a job if it has no label.\n- work_type must be one of: Remote, Hybrid, Onsite, Unknown. Use \"Remote\" if the location or text says remote.\n- salary_text: copy the pay exactly as written (e.g. \"$76 an hour\"), or null if not shown.\n- Do not guess. If a field is not in the email, use \"\" (or null for salary_text).\n- If the email is not a job alert, return {\"is_job_alert\": false, \"jobs\": []}."
+            },
+            {
+              "content": "=Source: {{ $json.source }}\nSubject: {{ $json.subject }}\n\nEmail:\n{{ $json.email_text }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "textFormat": {
+            "textOptions": {
+              "type": "json_schema",
+              "name": "job_extraction",
+              "schema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"is_job_alert\": {\n      \"type\": \"boolean\"\n    },\n    \"jobs\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"title\": {\n            \"type\": \"string\"\n          },\n          \"company\": {\n            \"type\": \"string\"\n          },\n          \"location\": {\n            \"type\": \"string\"\n          },\n          \"work_type\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"Remote\",\n              \"Hybrid\",\n              \"Onsite\",\n              \"Unknown\"\n            ]\n          },\n          \"salary_text\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"link_number\": {\n            \"type\": \"integer\"\n          }\n        },\n        \"additionalProperties\": false,\n        \"required\": [\n          \"title\",\n          \"company\",\n          \"location\",\n          \"work_type\",\n          \"salary_text\",\n          \"link_number\"\n        ]\n      }\n    }\n  },\n  \"additionalProperties\": false,\n  \"required\": [\n    \"is_job_alert\",\n    \"jobs\"\n  ]\n}",
+              "description": "Jobs extracted from one job alert email",
+              "strict": true
+            }
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1072,
+        -176
+      ],
+      "id": "9e616663-9e41-4621-83b8-f1cd942b4856",
+      "name": "AI – Extract jobs",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const slim = $('Slim emails for AI').all();\nconst results = []; let dropped = 0;\n$input.all().forEach((item, i) => {\n  const idx = item.pairedItem?.item ?? i;\n  const email = slim[idx].json;\n  let data = item.json.output?.[0]?.content?.[0]?.text ?? item.json;\n  if (typeof data === 'string') data = JSON.parse(data);\n  if (!data.is_job_alert) return;\n  for (const job of data.jobs || []) {\n    const url = email.links[Number(job.link_number) - 1];\n    if (!url) { dropped++; continue; }\n    const clean = (s) => (s || '').replace(/\\s+/g, ' ').trim();\n    const title = clean(job.title), company = clean(job.company), location = clean(job.location);\n    results.push({ json: { job_key: [company, title, location].map((s) => s.toLowerCase()).join('|'), source: email.source, title, company, location, work_type: job.work_type, salary_text: job.salary_text, job_url: url, email_id: email.email_id, email_received_at: email.received_at } });\n  }\n});\nconsole.log(`Jobs kept: ${results.length}, dropped (bad link number): ${dropped}`);\nreturn results;"
+      },
+      "id": "b78924eb-bf14-45e4-a45e-f3dd78caccf7",
+      "name": "Resolve links + verify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "compare": "selectedFields",
+        "fieldsToCompare": "job_key",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        -176
+      ],
+      "id": "94fe53b5-9d6a-449f-86f8-b2a07810e529",
+      "name": "Remove repeat jobs"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-6-luna",
+          "mode": "list",
+          "cachedResultName": "GPT-6-LUNA"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You score job postings for one candidate. Return JSON only.\n\nCANDIDATE PROFILE\n- Location: Chicago suburbs, IL\n- Headline: AI Automation Engineer | Agentic AI, Workflow Automation & Data Analytics\n- Education: Bachelor's degree in Information Technology, minor in Cyber Security\n- Experience: 5+ years enterprise systems integration; 10+ years with business systems, transaction data and accounts receivable\n- Current: AI & automation engineering apprenticeship: agentic AI automations (OpenAI API, Make.com), AWS automation (EC2, Lambda, EventBridge, SNS, RDS), SQL/PL-SQL databases, Power BI dashboards with DAX; team project building a procurement/inventory system (UAT, workflow validation, Agile sprints)\n- Past: Senior team lead in consulting: procurement-platform supplier integrations, cXML transaction flows, troubleshooting with Postman, requirements gathering, go-live support across 30+ client projects\n- Projects: n8n job hunt agent; Make.com social media bot; AWS EC2 scheduler with database audit log; Power BI AR dashboard; Oracle AR database; Python/Flask invoice app\n- Skills: Agentic AI, Generative AI, LLMs, OpenAI API, Anthropic/Claude, prompt engineering, ML fundamentals; Make.com, n8n, Python automation; AWS (EC2, Lambda, EventBridge, SNS, RDS), Docker, Git/GitHub, Linux; Power BI, DAX, Excel, data analysis, KPI dashboards; Oracle SQL, PL/SQL, relational database design; Python, Flask, REST APIs, JSON, Postman, cXML; procurement platforms, procure-to-pay, AP/AR; Agile/Scrum, JIRA, UAT, data validation, requirements gathering, technical documentation\n- Certifications: course certificates in AI, cloud, Python, Power BI, databases, Excel, Linux and Agile; procurement-platform certifications\n- Wants: hands-on, task-level technical work\n- Location preference: Remote, or hybrid/onsite within commuting distance of the Chicago suburbs\n\nTARGET ROLES\n- Primary lane: AI Automation Engineer, AI Engineer, Automation Engineer, Workflow Automation, Integration Analyst, Integration Engineer, GenAI Engineer, AI Solutions Analyst, AI Implementation Analyst, Database Analyst\n- Safety lane: Data Analyst\n\nSCORING (match_score, 0-100)\n- 85-100: Primary-lane role, entry or mid level, skills match well, location works.\n- 75-84: Strong fit with one small gap.\n- 50-74: Potential fit: related role, a stretch on seniority, or a few missing skills.\n- 0-49: Not a fit: senior/lead/manager/principal/staff level, needs 7+ years in AI/ML specifically, wrong field (sales, nursing, etc.), or onsite far from the Chicago suburbs.\n- Score from the posting details given. Do not invent requirements.\n\nLANE\n- \"Primary\" if the title fits a Primary-lane role.\n- \"Safety\" if it is a Data Analyst-type role.\n- \"None\" otherwise.\n\nmatch_reason: one short sentence (under 25 words) saying why."
+            },
+            {
+              "content": "=Score this job for the candidate.\n\nTitle: {{ $json.title }}\nCompany: {{ $json.company }}\nLocation: {{ $json.location }}\nWork type: {{ $json.work_type }}\nSalary: {{ $json.salary_text || 'not listed' }}\nSource: {{ $json.source }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "textFormat": {
+            "textOptions": {
+              "type": "json_schema",
+              "name": "job_score",
+              "schema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"match_score\": { \"type\": \"integer\", \"minimum\": 0, \"maximum\": 100 },\n    \"lane\": { \"type\": \"string\", \"enum\": [\"Primary\", \"Safety\", \"None\"] },\n    \"match_reason\": { \"type\": \"string\" }\n  },\n  \"required\": [\"match_score\", \"lane\", \"match_reason\"],\n  \"additionalProperties\": false\n}",
+              "strict": true
+            }
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        2544,
+        -256
+      ],
+      "id": "a7a82b68-f0c8-4a5c-8c0f-1e28b29f9347",
+      "name": "AI – Score jobs",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Joins each NEW job (from \"Keep only new jobs\") with its AI score,\n// so every row matches the columns in the jobs table.\nconst jobs = $('Keep only new jobs').all();\nconst results = [];\n\n$input.all().forEach((item, i) => {\n  const idx = item.pairedItem?.item ?? i;\n  const job = jobs[idx].json;\n\n  let score = item.json.output?.[0]?.content?.[0]?.text ?? item.json;\n  if (typeof score === 'string') score = JSON.parse(score);\n\n  results.push({\n    json: {\n      job_key: job.job_key,\n      source: job.source,\n      title: job.title,\n      company: job.company,\n      location: job.location,\n      work_type: job.work_type,\n      salary_text: job.salary_text,\n      job_url: job.job_url,\n      match_score: Math.max(0, Math.min(100, Math.round(score.match_score))),\n      lane: score.lane,\n      match_reason: score.match_reason,\n      email_received_at: job.email_received_at,\n    },\n  });\n});\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2896,
+        -256
+      ],
+      "id": "30cd67a5-b522-45f5-a549-e70fb09605f4",
+      "name": "Combine job + score"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO jobs\n  (job_key, source, title, company, location, work_type, salary_text,\n   job_url, match_score, lane, match_reason, email_received_at)\nVALUES\n  ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)\nON CONFLICT (job_key) DO NOTHING\nRETURNING job_id, title, match_score;",
+        "options": {
+          "queryReplacement": "={{ [ $json.job_key, $json.source, $json.title, $json.company, $json.location, $json.work_type, $json.salary_text, $json.job_url, $json.match_score, $json.lane, $json.match_reason, $json.email_received_at ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        3120,
+        -256
+      ],
+      "id": "9d23ff1a-0127-4a8f-acfe-74aa9aa31174",
+      "name": "Save jobs to DB",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs only after \"Save jobs to DB\" succeeds.\n// Returns one item per alert email processed in this run,\n// so each one can be moved to Trash.\nconst emails = $('Slim emails for AI').all();\nconst seen = new Set();\nconst results = [];\n\nfor (const e of emails) {\n  const id = e.json.email_id;\n  if (!id || seen.has(id)) continue;\n  seen.add(id);\n  results.push({ json: { email_id: id, subject: e.json.subject, source: e.json.source } });\n}\n\nconsole.log(`Emails ready to trash: ${results.length}`);\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3344,
+        -176
+      ],
+      "id": "59c59a54-d1d4-413b-9b4a-1b01c957182d",
+      "name": "List processed emails"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://gmail.googleapis.com/gmail/v1/users/me/messages/{{ $json.email_id }}/trash",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 300
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3568,
+        -176
+      ],
+      "id": "1240fdd9-77d6-4c06-8810-b6e2cfad905e",
+      "name": "Move alerts to Trash",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "gmailOAuth2": {
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  (SELECT COUNT(*) FROM jobs WHERE found_at >= NOW() - INTERVAL '24 hours') AS new_today,\n  (SELECT COUNT(*) FROM jobs WHERE found_at >= NOW() - INTERVAL '24 hours' AND match_score >= 75) AS strong_today,\n  (SELECT COUNT(*) FROM jobs) AS total_jobs,\n  -- Strong Fits still waiting in the queue (not shown in a report yet)\n  (SELECT COUNT(*) FROM jobs WHERE status = 'New' AND match_score >= 75 AND reported_at IS NULL) AS strong_waiting,\n  (SELECT json_agg(t) FROM (\n     SELECT job_id, title, company, location, salary_text, job_url, match_score, match_reason, source\n     FROM jobs\n     WHERE status = 'New' AND lane = 'Primary' AND match_score >= 75 AND reported_at IS NULL\n     ORDER BY match_score DESC, found_at DESC\n     LIMIT 10) t) AS top_primary,\n  (SELECT json_agg(t) FROM (\n     SELECT job_id, title, company, location, salary_text, job_url, match_score, match_reason, source\n     FROM jobs\n     WHERE status = 'New' AND lane = 'Safety' AND match_score >= 75 AND reported_at IS NULL\n     ORDER BY match_score DESC, found_at DESC\n     LIMIT 5) t) AS top_safety;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        3792,
+        -112
+      ],
+      "id": "0141a827-b3b9-485b-83c1-4c8f958d04d2",
+      "name": "Get report data",
+      "executeOnce": true,
+      "credentials": {
+        "postgres": {
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds the daily Job Hunt Agent report as an HTML email.\n// Same layout all year; the colors and emojis change with the month.\n// Works on both paths: alerts processed, or no new alerts today.\nconst d = $input.first().json;\nconst asList = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? JSON.parse(v) : []) || [];\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n\n// Items from a node, or [] if that node didn't run this time (no-alerts path)\nconst itemsFrom = (name) => { try { return $(name).all(); } catch (e) { return []; } };\n\n// Numbers from this run\nconst emailsProcessed = itemsFrom('List processed emails').length;\nconst newSaved = itemsFrom('Save jobs to DB').filter((i) => i.json.job_id).length;\n\nconst top = asList(d.top_primary);\nconst safety = asList(d.top_safety);\n\n// ---------- Monthly themes (dark, high-contrast) ----------\n// header = dark banner behind white text; accent = headings and borders on white.\nconst THEMES = {\n  1:  { name: 'Winter / New Year',      emojis: '✨🥂❄️', subject: '✨❄️', header: '#1B2A41', accent: '#8A6A12', line: '#4A5568' },\n  2:  { name: \"Valentine's Day\",        emojis: '💕🌹💌', subject: '💕🌹', header: '#5C0F2E', accent: '#7A1F45', line: '#8E3B5F' },\n  3:  { name: \"St. Patrick's / Spring\", emojis: '☘️✨🍀', subject: '☘️🍀', header: '#0B4D2C', accent: '#0B5D3B', line: '#8A6A12' },\n  4:  { name: 'April Showers',          emojis: '🌧️☔💧', subject: '🌧️☔', header: '#12305A', accent: '#0F5E63', line: '#1E4D7A' },\n  5:  { name: 'May Flowers',            emojis: '🌷🌸🌿', subject: '🌷🌸', header: '#5A1A3E', accent: '#1F5F44', line: '#7A2A4E' },\n  6:  { name: 'Summer',                 emojis: '☀️🌊🌴', subject: '☀️🌊', header: '#0B3954', accent: '#0B6670', line: '#A8402F' },\n  7:  { name: 'Independence Day',       emojis: '🇺🇸🎆⭐', subject: '🇺🇸🎆', header: '#13294B', accent: '#7E1C2A', line: '#5A6472' },\n  8:  { name: 'Late Summer',            emojis: '☀️🌻✨', subject: '☀️🌻', header: '#0F4C52', accent: '#A04A12', line: '#8A6A12' },\n  9:  { name: 'Back to School / Fall',  emojis: '🍎📚🍂', subject: '🍎📚', header: '#1A2B4C', accent: '#7A2E2E', line: '#8C4E22' },\n  10: { name: 'Halloween',              emojis: '🎃🕸️🧡', subject: '🎃🕸️', header: '#262626', accent: '#4B1E6D', line: '#A33F00' },\n  11: { name: 'Thanksgiving / Fall',    emojis: '🦃🍂🍁', subject: '🦃🍂', header: '#3E2417', accent: '#7A2230', line: '#8C4E22' },\n  12: { name: 'Christmas',              emojis: '🎄✨🎁', subject: '🎄✨', header: '#0F3D2E', accent: '#7E1C2A', line: '#8A6A12' },\n};\nconst month = Number(new Date().toLocaleString('en-US', { month: 'numeric', timeZone: 'America/Chicago' }));\nconst T = THEMES[month];\n\n// Semantic stoplight colors: never change with the month\nconst GO = '#0B6B2E';\n\n// Font and text colors: dark on white for readability\nconst FONT = 'font-family:Arial,Helvetica,sans-serif;';\nconst INK = '#111827';\nconst INK2 = '#1F2937';\nconst LINK = '#0B4FBF';\n\n// ---------- Jobs worth applying to ----------\n// Uses the existing upstream selection (status New, score 75+, not reported yet).\n// The count comes from the exact same two lists that are displayed below,\n// so the summary number can never disagree with the jobs listed.\nconst applyCount = top.length + safety.length;\n\nconst jobRows = (jobs, emptyText) =>\n  jobs.length\n    ? jobs.map((j) => `\n      <tr>\n        <td style=\"padding:14px 10px;border-bottom:2px solid #E5E7EB;width:84px;text-align:center;vertical-align:top;${FONT}\">\n          <div style=\"background:${T.header};color:#FFFFFF;font-size:24px;font-weight:bold;line-height:1;padding:12px 0;border-radius:10px;\">${esc(j.match_score)}</div>\n          <div style=\"background:${GO};color:#FFFFFF;font-size:12px;font-weight:bold;padding:5px 0;border-radius:999px;margin-top:6px;\">🟢 APPLY</div>\n        </td>\n        <td style=\"padding:14px 10px;border-bottom:2px solid #E5E7EB;vertical-align:top;${FONT}\">\n          <a href=\"${esc(j.job_url)}\" style=\"color:${LINK};font-size:17px;font-weight:bold;text-decoration:underline;\">${esc(j.title)}</a>\n          <div style=\"color:${INK2};font-size:15px;margin-top:4px;\">\n            <b>${esc(j.company)}</b> · ${esc(j.location)}${j.salary_text ? ` · <b style=\"color:${GO};\">${esc(j.salary_text)}</b>` : ''}\n          </div>\n          <div style=\"color:${INK2};font-size:14px;margin-top:8px;line-height:1.45;\"><b>Why it matches:</b> ${esc(j.match_reason)}</div>\n          <div style=\"color:#374151;font-size:13px;margin-top:6px;\">Source: <b>${esc(j.source)}</b></div>\n        </td>\n      </tr>`).join('')\n    : `<tr><td colspan=\"2\" style=\"padding:14px 10px;color:${INK2};font-size:15px;${FONT}\">${emptyText}</td></tr>`;\n\nconst section = (title, jobs) => `\n  <tr><td style=\"padding:26px 24px 8px 24px;${FONT}\">\n    <div style=\"color:${T.accent};font-size:20px;font-weight:bold;border-bottom:3px solid ${T.line};padding-bottom:8px;\">${title}</div>\n  </td></tr>\n  <tr><td style=\"padding:0 24px;\">\n    <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;\">\n      ${jobRows(jobs, '🌙 No jobs made this list today.')}\n    </table>\n  </td></tr>`;\n\n// ---------- Summary metrics (neutral dark, not themed) ----------\n// Each card has its own fixed accent color and icon (same all year).\nconst metric = (n, label, icon, accent) => `\n  <td style=\"width:25%;padding:6px;vertical-align:top;\">\n    <div style=\"background:#1F2937;border-top:5px solid ${accent};border-radius:10px;padding:10px 4px 12px 4px;text-align:center;${FONT}\">\n      <div style=\"font-size:20px;line-height:1;\">${icon}</div>\n      <div style=\"color:#FFFFFF;font-size:26px;font-weight:bold;margin-top:4px;\">${esc(n)}</div>\n      <div style=\"color:#E5E7EB;font-size:13px;font-weight:bold;\">${label}</div>\n    </div>\n  </td>`;\n\n// ---------- Date and notes ----------\nconst today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'America/Chicago' });\nconst noAlertsNote = emailsProcessed === 0\n  ? `<tr><td style=\"padding:16px 24px 0 24px;${FONT}\"><div style=\"background:#F3F4F6;border-left:5px solid ${T.line};padding:12px;color:${INK};font-size:15px;\">No new job alerts came in today. Here's what's still waiting for you.</div></td></tr>`\n  : '';\nconst quietDay = applyCount === 0\n  ? `<tr><td style=\"padding:16px 24px 0 24px;${FONT}\"><div style=\"background:#F3F4F6;border-left:5px solid ${GO};padding:12px;color:${INK};font-size:15px;\">🌙 No new jobs made the Apply list today. The agent is still watching.</div></td></tr>`\n  : '';\n\nconst html = `\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#E5E7EB;\">\n<tr><td align=\"center\" style=\"padding:16px 8px;\">\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:680px;background:#FFFFFF;border-radius:12px;overflow:hidden;border-collapse:collapse;\">\n\n  <!-- Header (monthly theme) -->\n  <tr><td style=\"background:${T.header};padding:22px 24px;${FONT}\">\n    <div style=\"color:#FFFFFF;font-size:24px;font-weight:bold;\">${T.emojis} Job Hunt Agent – Daily Report</div>\n    <div style=\"color:#FFFFFF;font-size:15px;margin-top:6px;\">${today} · ${esc(T.name)}</div>\n  </td></tr>\n  <tr><td style=\"background:${T.line};height:6px;line-height:6px;font-size:0;\">&nbsp;</td></tr>\n\n  ${noAlertsNote}\n\n  <!-- Summary (neutral, high contrast) -->\n  <tr><td style=\"padding:18px 24px 0 24px;\">\n    <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#111827;border-radius:12px;border-collapse:separate;\">\n      <tr><td colspan=\"4\" style=\"padding:12px 14px 2px 14px;${FONT}\">\n        <div style=\"color:#FFFFFF;font-size:16px;font-weight:bold;letter-spacing:0.5px;\">📊 Today at a Glance</div>\n      </td></tr>\n      <tr><td colspan=\"4\" style=\"padding:8px 10px 4px 10px;\">\n        <div style=\"background:${GO};border:2px solid #22C55E;border-radius:10px;padding:14px;text-align:center;${FONT}\">\n          <div style=\"color:#FFFFFF;font-size:38px;font-weight:bold;line-height:1;\">🎯 ${applyCount}</div>\n          <div style=\"color:#FFFFFF;font-size:17px;font-weight:bold;margin-top:6px;\">🟢 Jobs to Apply To Today</div>\n          <div style=\"color:#FFFFFF;font-size:14px;margin-top:6px;\">⭐ ${top.length} AI Automation &nbsp;·&nbsp; 🛟 ${safety.length} Data Analyst</div>\n        </div>\n      </td></tr>\n      <tr>\n        ${metric(emailsProcessed, 'Alert emails read', '📬', '#3B82F6')}\n        ${metric(newSaved, 'New jobs saved', '💾', '#14B8A6')}\n        ${metric(d.strong_today, 'New Strong Fits', '⭐', '#F59E0B')}\n        ${metric(d.strong_waiting, 'Strong Fits to review', '🔍', '#A78BFA')}\n      </tr>\n      <tr><td colspan=\"4\" style=\"height:6px;line-height:6px;font-size:0;\">&nbsp;</td></tr>\n    </table>\n  </td></tr>\n\n  ${quietDay}\n\n  ${section('⭐ Top AI Automation Jobs — APPLY', top)}\n  ${section('🛟 Data Analyst Backup Jobs — APPLY', safety)}\n\n  <!-- Footer -->\n  <tr><td style=\"padding:22px 24px;${FONT}\">\n    <div style=\"border-top:2px solid #E5E7EB;padding-top:12px;color:#374151;font-size:13px;line-height:1.5;\">\n      Sent by your Job Hunt Agent (n8n + OpenAI + PostgreSQL). Scores are based on each alert's title, company, location and salary. Always read the full posting before applying.\n    </div>\n  </td></tr>\n\n</table>\n</td></tr>\n</table>`;\n\n// IDs of the jobs shown in this email, so \"Mark jobs as reported\" can stamp them\nconst job_ids = [...top, ...safety].map((j) => j.job_id).filter(Boolean);\n\nreturn [{\n  json: {\n    subject: `${T.subject} Job Hunt Agent: ${newSaved} new jobs, ${d.strong_waiting} Strong Fits to review (${today})`,\n    html,\n    job_ids,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4016,
+        -112
+      ],
+      "id": "8e8fecf7-89de-4170-9840-a3a0b642eb9c",
+      "name": "Build report email"
+    },
+    {
+      "parameters": {
+        "sendTo": "you@example.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4240,
+        -112
+      ],
+      "id": "0d929152-fc1e-4fed-aaa5-7ddd73a187f4",
+      "name": "Send daily report",
+      "alwaysOutputData": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "9ce7289b-6e42-457d-8eab-9a00f6086cb1",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        624,
+        -112
+      ],
+      "id": "f5b08755-49b2-4424-9aa4-d5293955d537",
+      "name": "Any alerts?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE jobs\nSET reported_at = NOW()\nWHERE job_id = ANY (string_to_array($1, ',')::int[])\nRETURNING job_id, title;",
+        "options": {
+          "queryReplacement": "={{ [ $('Build report email').first().json.job_ids.join(',') ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        4464,
+        -112
+      ],
+      "id": "6a4b1ec5-a830-4491-9a48-d1eabd3cdf76",
+      "name": "Mark jobs as reported",
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8-20 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -272,
+        -208
+      ],
+      "id": "c6f42783-cd87-4682-b555-8cba5d71204e",
+      "name": "Every hour 8am–8pm"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*)::int AS sent_today\nFROM report_log\nWHERE report_date = (NOW() AT TIME ZONE 'America/Chicago')::date;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -48,
+        -208
+      ],
+      "id": "5e3cc88f-486e-4f0c-abc1-0ab68da67b35",
+      "name": "Already sent today?",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "87ee0158-19ea-49d0-a800-6910ec469470",
+              "leftValue": "={{ $json.sent_today }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        176,
+        -208
+      ],
+      "id": "cd05e8eb-2b92-4cbc-989c-fe7c536112fe",
+      "name": "Not sent yet?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO report_log (report_date, trigger_type, emails_read, new_jobs_saved, jobs_shown)\nVALUES ((NOW() AT TIME ZONE 'America/Chicago')::date, $1, $2, $3, $4)\nON CONFLICT (report_date) DO NOTHING\nRETURNING *;",
+        "options": {
+          "queryReplacement": "={{ [ $('Every hour 8am–8pm').isExecuted ? 'schedule' : 'manual', $('List processed emails').isExecuted ? $('List processed emails').all().length : 0, $('Save jobs to DB').isExecuted ? $('Save jobs to DB').all().filter(i => i.json.job_id).length : 0, $('Build report email').first().json.job_ids.length ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        4688,
+        -112
+      ],
+      "id": "94424f7a-5ef6-4373-a535-25a4f492546f",
+      "name": "Log today's report",
+      "executeOnce": true,
+      "credentials": {
+        "postgres": {
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keeps only jobs that are NOT already in the database,\n// so the AI scores each job once, ever.\nconst known = new Set($input.first().json.known_keys || []);\nconst all = $('Remove repeat jobs').all();\n\nconst fresh = all\n  .filter((i) => !known.has(i.json.job_key))\n  .map((i) => ({ json: i.json }));\n\nconsole.log(`New jobs to score: ${fresh.length} of ${all.length} (${all.length - fresh.length} already saved)`);\n\n// If nothing is new, pass one marker item so the next step can route\n// straight to trashing the alerts and sending the report.\nif (fresh.length === 0) return [{ json: { no_new_jobs: true } }];\nreturn fresh;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2096,
+        -176
+      ],
+      "id": "498033a0-c74d-4b02-9a5e-1b8fdc9fa9f1",
+      "name": "Keep only new jobs"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "13d869eb-f7a2-4177-84f7-5b5afa62b086",
+              "leftValue": "={{ $json.job_key }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2320,
+        -176
+      ],
+      "id": "c36d3623-0b3b-4cef-8283-f5435f372402",
+      "name": "Any new jobs?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COALESCE(json_agg(job_key), '[]'::json) AS known_keys\nFROM jobs\nWHERE job_key IN (SELECT jsonb_array_elements_text($1::jsonb));",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($('Remove repeat jobs').all().map(i => i.json.job_key)) ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1872,
+        -176
+      ],
+      "id": "35118ddd-6dd3-4f46-be15-3bd935dafc8c",
+      "name": "Find known jobs",
+      "executeOnce": true,
+      "credentials": {
+        "postgres": {
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get job alert emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get job alert emails": {
+      "main": [
+        [
+          {
+            "node": "Any alerts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slim emails for AI": {
+      "main": [
+        [
+          {
+            "node": "AI – Extract jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI – Extract jobs": {
+      "main": [
+        [
+          {
+            "node": "Resolve links + verify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve links + verify": {
+      "main": [
+        [
+          {
+            "node": "Remove repeat jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove repeat jobs": {
+      "main": [
+        [
+          {
+            "node": "Find known jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI – Score jobs": {
+      "main": [
+        [
+          {
+            "node": "Combine job + score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine job + score": {
+      "main": [
+        [
+          {
+            "node": "Save jobs to DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save jobs to DB": {
+      "main": [
+        [
+          {
+            "node": "List processed emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List processed emails": {
+      "main": [
+        [
+          {
+            "node": "Move alerts to Trash",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move alerts to Trash": {
+      "main": [
+        [
+          {
+            "node": "Get report data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get report data": {
+      "main": [
+        [
+          {
+            "node": "Build report email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build report email": {
+      "main": [
+        [
+          {
+            "node": "Send daily report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any alerts?": {
+      "main": [
+        [
+          {
+            "node": "Slim emails for AI",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get report data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send daily report": {
+      "main": [
+        [
+          {
+            "node": "Mark jobs as reported",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every hour 8am–8pm": {
+      "main": [
+        [
+          {
+            "node": "Already sent today?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already sent today?": {
+      "main": [
+        [
+          {
+            "node": "Not sent yet?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not sent yet?": {
+      "main": [
+        [
+          {
+            "node": "Get job alert emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark jobs as reported": {
+      "main": [
+        [
+          {
+            "node": "Log today's report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep only new jobs": {
+      "main": [
+        [
+          {
+            "node": "Any new jobs?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any new jobs?": {
+      "main": [
+        [
+          {
+            "node": "AI – Score jobs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "List processed emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find known jobs": {
+      "main": [
+        [
+          {
+            "node": "Keep only new jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "pinData": {}
+}
