@@ -14,7 +14,8 @@ Time tracked task-by-task in a live tracker. Times are estimated from session ti
 | Nov 19, 2026 | 49m | 3h 53m |
 | Nov 23, 2026 | 2h 06m | 5h 59m |
 | Dec 1, 2026 | 3h 55m | 9h 54m |
-| Dec 2, 2026 | 2h 25m | **12h 19m** |
+| Dec 2, 2026 | 2h 25m | 12h 19m |
+| Dec 3, 2026 | 10m | **12h 29m** |
 
 ## ⏱️ Run Log
 
@@ -22,6 +23,7 @@ How long the agent takes to run, and what each run did. Run times come from n8n'
 
 | Date | Type | Alert emails | Jobs found | Unique jobs scored | New jobs saved | Run time |
 |---|---|---|---|---|---|---|
+| Dec 3, 2026 | Scheduled run (11:00 AM), 43 known jobs skipped | 8 | 88 | 36 (of 79 unique) | 36 | 2m 10s |
 | Dec 2, 2026 | First scheduled run (12:00 PM) | 8 | 70 | 64 | 24 | 2m 53s |
 | Dec 1, 2026 | Manual backlog run (Nov 21 – Dec 1) | 75 | 743 | 309 | 300 | 39 min |
 | Dec 1, 2026 | Manual catch-up run (Nov 17 – 21) | 16 | 136 | 127 | 58 | 13.5 min |
@@ -219,3 +221,15 @@ docker run -d --name n8n --restart unless-stopped -p 5678:5678 -e GENERIC_TIMEZO
 - **Cloud-ready, by choice:** documented how it would move to AWS EC2, but kept it on my PC to keep the cost at $0.
 
 **Day 7 time:** about 2 hours 25 minutes · **Running total:** about 12 hours 19 minutes
+
+---
+
+## Day 8: Thursday, Dec 3, 2026
+
+### Skip-known-jobs test passed
+- Scheduled run at **11:00 AM**: 8 alert emails → 88 jobs found → 79 unique.
+- **43 were already in the database** and were skipped before AI scoring, so only **36 new jobs** were sent to OpenAI, scored and saved.
+- Report emailed and alerts moved to Trash in **2m 10s**. Later runs saw the `report_log` row and stopped in under a second.
+- **Core build complete.** Next: first weekly Excel export (Mon, Dec 7), then the Power BI extra credit.
+
+**Day 8 time:** about 10 minutes · **Running total:** about 12 hours 29 minutes
