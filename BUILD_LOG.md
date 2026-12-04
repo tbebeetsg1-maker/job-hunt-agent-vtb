@@ -15,7 +15,8 @@ Time tracked task-by-task in a live tracker. Times are estimated from session ti
 | Nov 23, 2026 | 2h 06m | 5h 59m |
 | Dec 1, 2026 | 3h 55m | 9h 54m |
 | Dec 2, 2026 | 2h 25m | 12h 19m |
-| Dec 3, 2026 | 10m | **12h 29m** |
+| Dec 3, 2026 | 10m | 12h 29m |
+| Dec 4, 2026 | 17m | **12h 46m** |
 
 ## ⏱️ Run Log
 
@@ -23,6 +24,8 @@ How long the agent takes to run, and what each run did. Run times come from n8n'
 
 | Date | Type | Alert emails | Jobs found | Unique jobs scored | New jobs saved | Run time |
 |---|---|---|---|---|---|---|
+| Dec 4, 2026 | Manual run after the LinkedIn fix (v4) | 6 | 35 | 32 (of 35 unique) | 32 | 1m 34s |
+| Dec 4, 2026 | Scheduled run (2:00 PM), 51 known jobs skipped | 8 | 85 | 25 (of 76 unique) | 25 | 1m 31s |
 | Dec 3, 2026 | Scheduled run (11:00 AM), 43 known jobs skipped | 8 | 88 | 36 (of 79 unique) | 36 | 2m 10s |
 | Dec 2, 2026 | First scheduled run (12:00 PM) | 8 | 70 | 64 | 24 | 2m 53s |
 | Dec 1, 2026 | Manual backlog run (Nov 21 – Dec 1) | 75 | 743 | 309 | 300 | 39 min |
@@ -233,3 +236,15 @@ docker run -d --name n8n --restart unless-stopped -p 5678:5678 -e GENERIC_TIMEZO
 - **Core build complete.** Next: first weekly Excel export (Mon, Dec 7), then the Power BI extra credit.
 
 **Day 8 time:** about 10 minutes · **Running total:** about 12 hours 29 minutes
+
+---
+
+## Day 9: Friday, Dec 4, 2026
+
+### Missed LinkedIn emails (bug + fix)
+- **Broke:** several LinkedIn emails stayed in my inbox ("X is hiring for Y", "New jobs similar to…"). The Gmail search only matched LinkedIn's job alert sender (`jobalerts-noreply@linkedin.com`), but these recommendation emails come from `jobs-noreply@linkedin.com`, so the agent never read them.
+- **Fix:** added that sender to the **Get job alert emails** search, while skipping "apply now" saved-job reminders and application updates. Published as **v4**.
+- **Result:** a manual run read 6 of those emails → 35 jobs → **32 new jobs** scored and saved in 1m 34s. Roles that would have been missed are now in the database.
+- **Lesson:** the **Execute workflow** button used the hourly trigger, which stopped at the once-a-day check. To force a run, start it from the manual trigger.
+
+**Day 9 time:** about 17 minutes · **Running total:** about 12 hours 46 minutes
