@@ -76,6 +76,17 @@ Every Monday, Power Automate Desktop exports the last 7 days of Strong and Poten
 
 ![n8n workflow](images/n8n-workflow.png.png)
 
+### 📊 The Power BI dashboard
+
+Power BI Desktop reads the agent's PostgreSQL database (read-only login) and my application tracker, so I can see how the job search is going, not just what came in today. One click on **Refresh** pulls the latest data; a folder query always picks up the newest tracker file, even though its name changes daily.
+
+![Job Hunt Agent Power BI dashboard](images/Job%20Hunt%20Agent%20Dashboard.png)
+
+- **KPI cards:** jobs found, strong matches (score 75+), applications sent, average match score
+- **Charts:** jobs by job board, jobs found over time, application status, applications by fit
+- **Top Matches table:** highest-scored jobs first, with a link to each posting and a green score scale
+- **What it showed:** LinkedIn sends the best matches (about half are strong, vs. about 1 in 5 on Indeed), and every rejection so far came from jobs rated *Not a Fit*, none from *Strong Fit*
+
 ---
 
 ## 🧰 Tech stack
@@ -88,6 +99,7 @@ Every Monday, Power Automate Desktop exports the last 7 days of Strong and Poten
 | Infrastructure | **Docker Desktop** on WSL2 (Ubuntu), private Docker network |
 | Integrations | Gmail API (Google Cloud OAuth 2.0), Gmail REST via HTTP Request |
 | Project management | **JIRA** Kanban (built via the Jira REST API), GitHub build log |
+| Reporting | **Power BI Desktop** (Power Query, DAX measures) |
 | Languages | JavaScript (n8n Code nodes), SQL, PowerShell |
 
 ---
@@ -134,12 +146,12 @@ Schema changes are versioned migrations in [`sql/`](sql/).
 
 | Metric | Value |
 |---|---|
-| Alert emails processed | 99 |
-| Unique jobs tracked | 415 |
+| Alert emails processed | 120+ |
+| Unique jobs tracked | 500+ |
 | Typical daily run | **~3 minutes**, fully automatic |
 | Initial backlog run (75 emails, 743 listings) | 39 minutes |
 | **Total OpenAI cost** (build + backlog) | **$0.18** (about 1–2¢ per typical day) |
-| **Build time** | ~11.5 hours ([BUILD_LOG.md](BUILD_LOG.md)) |
+| **Build time** | ~14.5 hours ([BUILD_LOG.md](BUILD_LOG.md)) |
 
 ---
 
