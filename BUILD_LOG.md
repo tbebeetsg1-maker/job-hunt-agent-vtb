@@ -16,7 +16,7 @@ Time tracked task-by-task in a live tracker. Times are estimated from session ti
 | Dec 1, 2026 | 3h 55m | 9h 54m |
 | Dec 2, 2026 | 2h 25m | 12h 19m |
 | Dec 3, 2026 | 10m | 12h 29m |
-| Dec 4, 2026 | 17m | **12h 46m** |
+| Dec 4, 2026 | 2h 02m | **14h 31m** |
 
 ## ⏱️ Run Log
 
@@ -247,4 +247,12 @@ docker run -d --name n8n --restart unless-stopped -p 5678:5678 -e GENERIC_TIMEZO
 - **Result:** a manual run read 6 of those emails → 35 jobs → **32 new jobs** scored and saved in 1m 34s. Roles that would have been missed are now in the database.
 - **Lesson:** the **Execute workflow** button used the hourly trigger, which stopped at the once-a-day check. To force a run, start it from the manual trigger.
 
-**Day 9 time:** about 17 minutes · **Running total:** about 12 hours 46 minutes
+### Power BI dashboard (extra credit)
+- **Data:** connects to PostgreSQL with the read-only `pa_reader` login (Import mode), plus my application tracker. A folder query always picks the **newest** tracker file, so the file name can change daily and **Refresh** still works.
+- **Measures (DAX):** Jobs Found, Strong Matches (score 75+), Applications Sent, Avg Match Score, and an Email Date column so the trend groups by day.
+- **Visuals:** 4 KPI cards, jobs by job board, jobs found over time, application status, applications by fit, and a Top Matches table with clickable links and a green score scale.
+- **Design:** bright theme with colors that mean something (green = strong match, blue = applied, orange = rejected, purple = recruiter contact), rounded borders, bold titles and a teal header.
+- **Broke:** a new column landed in the wrong table, and an "Email Date" formula was first created as a measure. **Fix:** create the column from the table's own right-click menu.
+- **What it showed:** LinkedIn sends the best matches (about half are strong, vs. about 1 in 5 on Indeed). Every rejection so far came from jobs I rated **Not a Fit**, none from Strong Fit. Focusing on the agent's top-scored jobs is the right call.
+
+**Day 9 time:** about 2 hours 2 minutes · **Running total:** about 14 hours 31 minutes
