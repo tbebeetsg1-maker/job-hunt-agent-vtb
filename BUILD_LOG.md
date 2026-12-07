@@ -16,7 +16,8 @@ Time tracked task-by-task in a live tracker. Times are estimated from session ti
 | Dec 1, 2026 | 3h 55m | 9h 54m |
 | Dec 2, 2026 | 2h 25m | 12h 19m |
 | Dec 3, 2026 | 10m | 12h 29m |
-| Dec 4, 2026 | 2h 02m | **14h 31m** |
+| Dec 4, 2026 | 2h 02m | 14h 31m |
+| Dec 7, 2026 | 15m | **14h 46m** |
 
 ## ⏱️ Run Log
 
@@ -24,6 +25,9 @@ How long the agent takes to run, and what each run did. Run times come from n8n'
 
 | Date | Type | Alert emails | Jobs found | Unique jobs scored | New jobs saved | Run time |
 |---|---|---|---|---|---|---|
+| Dec 7, 2026 | Scheduled run (12:00 PM), after an 11:00 OpenAI error | 17 | 166 | 48 (of 111 unique) | 48 | 3m 45s |
+| Dec 7, 2026 | Scheduled run (11:00 AM): failed, temporary OpenAI server error | 17 | – | – | 0 | 2m 52s |
+| Dec 5, 2026 | Scheduled run (3:00 PM) | 8 | 81 | 22 (of 72 unique) | 22 | 1m 25s |
 | Dec 4, 2026 | Manual run after the LinkedIn fix (v4) | 6 | 35 | 32 (of 35 unique) | 32 | 1m 34s |
 | Dec 4, 2026 | Scheduled run (2:00 PM), 51 known jobs skipped | 8 | 85 | 25 (of 76 unique) | 25 | 1m 31s |
 | Dec 3, 2026 | Scheduled run (11:00 AM), 43 known jobs skipped | 8 | 88 | 36 (of 79 unique) | 36 | 2m 10s |
@@ -256,3 +260,17 @@ docker run -d --name n8n --restart unless-stopped -p 5678:5678 -e GENERIC_TIMEZO
 - **What it showed:** LinkedIn sends the best matches (about half are strong, vs. about 1 in 5 on Indeed). Every rejection so far came from jobs I rated **Not a Fit**, none from Strong Fit. Focusing on the agent's top-scored jobs is the right call.
 
 **Day 9 time:** about 2 hours 2 minutes · **Running total:** about 14 hours 31 minutes
+
+---
+
+## Day 10: Monday, Dec 7, 2026
+
+### First Monday check-in
+- Gmail reconnected from the weekly reminder, and the **first scheduled weekly Excel export** ran at 11 AM.
+
+### Temporary OpenAI error (bug + fix)
+- **Broke:** the 11:00 AM run stopped at **AI – Score jobs** with an OpenAI server-side error ("The service was not able to process your request"). Nothing was saved or trashed, so no data was lost.
+- **Self-healed:** the 12:00 PM run picked up all 17 alert emails and saved 48 new jobs in 3m 45s.
+- **Fix:** turned on **Retry On Fail** for both AI steps (3 tries, 5 seconds apart) and published **v5**. A short OpenAI hiccup now retries quietly instead of failing the run.
+
+**Day 10 time:** about 15 minutes · **Running total:** about 14 hours 46 minutes
