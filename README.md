@@ -111,6 +111,7 @@ Power BI Desktop reads the agent's PostgreSQL database (read-only login) and my 
 - A **project-scoped OpenAI key**, so usage and cost are tracked per project
 - **Parameterized SQL** everywhere (no SQL injection)
 - Power Automate connects with a **read-only database login** (`SELECT` on one table only, read-only sessions) through a Windows DSN, so the password never appears in the flow
+- **Google OAuth app moved from Testing to Production**: Testing apps get Gmail sign-ins that expire every 7 days, which would break an unattended agent weekly. With 2-Step Verification on the Google account, a homepage and a [privacy policy](PRIVACY.md), the app was published to Production (single-user and unverified, $0) so the sign-in no longer expires
 
 ---
 
@@ -151,7 +152,7 @@ Schema changes are versioned migrations in [`sql/`](sql/).
 | Typical daily run | **~3 minutes**, fully automatic |
 | Initial backlog run (75 emails, 743 listings) | 39 minutes |
 | **Total OpenAI cost** (build + backlog) | **$0.18** (about 1–2¢ per typical day) |
-| **Build time** | ~14.5 hours ([BUILD_LOG.md](BUILD_LOG.md)) |
+| **Build time** | ~16 hours ([BUILD_LOG.md](BUILD_LOG.md)) |
 
 ---
 
@@ -170,6 +171,7 @@ Schema changes are versioned migrations in [`sql/`](sql/).
 ```
 ├── README.md         ← you are here
 ├── BUILD_LOG.md      ← day-by-day build log, time tracking, run log
+├── PRIVACY.md        ← privacy policy for the Google OAuth app
 ├── images/           ← screenshots
 ├── sql/              ← database setup + versioned migrations (01, 04, 05, 06)
 └── workflows/        ← n8n workflow exports (import into your own n8n)
