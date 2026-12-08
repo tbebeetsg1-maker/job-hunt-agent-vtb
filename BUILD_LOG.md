@@ -17,7 +17,8 @@ Time tracked task-by-task in a live tracker. Times are estimated from session ti
 | Dec 2, 2026 | 2h 25m | 12h 19m |
 | Dec 3, 2026 | 10m | 12h 29m |
 | Dec 4, 2026 | 2h 02m | 14h 31m |
-| Dec 7, 2026 | 15m | **14h 46m** |
+| Dec 7, 2026 | 15m | 14h 46m |
+| Dec 8, 2026 | 1h 03m | **15h 49m** |
 
 ## ⏱️ Run Log
 
@@ -25,6 +26,9 @@ How long the agent takes to run, and what each run did. Run times come from n8n'
 
 | Date | Type | Alert emails | Jobs found | Unique jobs scored | New jobs saved | Run time |
 |---|---|---|---|---|---|---|
+| Dec 8, 2026 | Manual run after the Indeed match fix (v7) | 6 | 6 | 6 (of 6 unique) | 6 | 28s |
+| Dec 8, 2026 | Scheduled run (2:00 PM), after reconnecting Gmail | 10 | – | 35 (of 82 unique) | 35 | 2m 15s |
+| Dec 8, 2026 | Scheduled runs (11 AM, 12 PM, 1 PM): failed, Gmail sign-in expired | – | – | – | 0 | <1s each |
 | Dec 7, 2026 | Scheduled run (12:00 PM), after an 11:00 OpenAI error | 17 | 166 | 48 (of 111 unique) | 48 | 3m 45s |
 | Dec 7, 2026 | Scheduled run (11:00 AM): failed, temporary OpenAI server error | 17 | – | – | 0 | 2m 52s |
 | Dec 5, 2026 | Scheduled run (3:00 PM) | 8 | 81 | 22 (of 72 unique) | 22 | 1m 25s |
@@ -274,3 +278,25 @@ docker run -d --name n8n --restart unless-stopped -p 5678:5678 -e GENERIC_TIMEZO
 - **Fix:** turned on **Retry On Fail** for both AI steps (3 tries, 5 seconds apart) and published **v5**. A short OpenAI hiccup now retries quietly instead of failing the run.
 
 **Day 10 time:** about 15 minutes · **Running total:** about 14 hours 46 minutes
+
+---
+
+## Day 11: Tuesday, Dec 8, 2026
+
+### From Testing to Production: the weekly Gmail sign-in
+- **Broke:** the 11 AM, 12 PM and 1 PM runs stopped at **Get job alert emails**: the Gmail credential "needs to be reconnected."
+- **Root cause:** my Google OAuth app was still in **Testing** status. Google expires refresh tokens for Testing apps after **7 days**, so the agent would break every week, a setting that's fine while building but not for something that runs on its own.
+- **Fix (test → production):**
+  1. Turned on **2-Step Verification** for the Google account (Google Cloud now requires it to open the console).
+  2. Completed the app's **Branding** page with a homepage (the GitHub repo) and a short [privacy policy](PRIVACY.md), which Google requires before publishing.
+  3. **Published the OAuth app to Production.** It stays unverified: it's a single-user app, it isn't listed anywhere, and verification (a paid security review) is only needed for apps other people sign in to. Cost: **$0**.
+  4. **Reconnected Gmail** so the new sign-in is the long-lasting kind. Check on Dec 15 that it keeps running without a reconnect.
+- The 2:00 PM run caught up automatically: 10 alert emails, 35 new jobs, report sent.
+
+### Missed Indeed "job match" emails (bug + fix)
+- **Broke:** Indeed sends two kinds of email: saved-search alerts (`donotreply@jobalert.indeed.com`) and "you could be a strong match" picks (`donotreply@match.indeed.com`). The agent only searched for the first, so 6 match emails were skipped.
+- **Second issue:** match emails wrap the **View job** link in an encoded tracking link (`cts.indeed.com/v3/…`). The **Slim emails for AI** step only keeps link styles it knows, so it dropped the link and the job was filtered out.
+- **Fix:** added the sender to the search (**v6**) and taught the Slim step to keep a `cts.indeed.com` link **only when it follows "View job"**, skipping the Yes/No/Maybe and profile links that use the same wrapper (**v7**). A **Handshake** source label is in place for when Handshake emails start arriving.
+- **Result:** a manual run scored and saved all 6, including **AI Analyst at MedSR (80)** and **AI Solutions Specialist at Aetna (78)**.
+
+**Day 11 time:** about 1 hour 3 minutes · **Running total:** about 15 hours 49 minutes
