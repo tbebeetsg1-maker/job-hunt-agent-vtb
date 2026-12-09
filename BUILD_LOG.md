@@ -18,7 +18,8 @@ Time tracked task-by-task in a live tracker. Times are estimated from session ti
 | Dec 3, 2026 | 10m | 12h 29m |
 | Dec 4, 2026 | 2h 02m | 14h 31m |
 | Dec 7, 2026 | 15m | 14h 46m |
-| Dec 8, 2026 | 1h 03m | **15h 49m** |
+| Dec 8, 2026 | 1h 03m | 15h 49m |
+| Dec 9, 2026 | 1h 30m | **17h 19m** |
 
 ## ⏱️ Run Log
 
@@ -26,6 +27,9 @@ How long the agent takes to run, and what each run did. Run times come from n8n'
 
 | Date | Type | Alert emails | Jobs found | Unique jobs scored | New jobs saved | Run time |
 |---|---|---|---|---|---|---|
+| Dec 9, 2026 | Manual run after the HTML fallback + Monster link fix (v9) | 13 | 162 | 92 (of 94 unique) | 92 | 4m 21s |
+| Dec 9, 2026 | Manual runs (3:34, 3:36 PM): failed, a paste error in the Slim step, then the database source rule | 13 | 6 | – | 0 | <1m each |
+| Dec 9, 2026 | Scheduled run (11:00 AM) | 10 | 70 | 33 (of 69 unique) | 33 | 3m 55s |
 | Dec 8, 2026 | Manual run after the Indeed match fix (v7) | 6 | 6 | 6 (of 6 unique) | 6 | 28s |
 | Dec 8, 2026 | Scheduled run (2:00 PM), after reconnecting Gmail | 10 | – | 35 (of 82 unique) | 35 | 2m 15s |
 | Dec 8, 2026 | Scheduled runs (11 AM, 12 PM, 1 PM): failed, Gmail sign-in expired | – | – | – | 0 | <1s each |
@@ -300,3 +304,22 @@ docker run -d --name n8n --restart unless-stopped -p 5678:5678 -e GENERIC_TIMEZO
 - **Result:** a manual run scored and saved all 6, including **AI Analyst at MedSR (80)** and **AI Solutions Specialist at Aetna (78)**.
 
 **Day 11 time:** about 1 hour 3 minutes · **Running total:** about 15 hours 49 minutes
+
+---
+
+## Day 12: Wednesday, Dec 9, 2026
+
+### Missed job emails: two new boards and a sender change
+- **Found:** checking the inbox by hand turned up emails the agent never read: **Monster** alerts from a new sender (`alerts@mg.alerts-monster.com`), **Handshake** digests, and a **LandOffer** job email.
+- **Fix 1 (search, v8):** added the three senders to **Get job alert emails** and gave the Slim step **Handshake** and **LandOffer** source labels.
+- **Fix 2 (database):** the first manual run failed at **Save jobs to DB**. The `jobs_source_check` rule only allowed the original four boards. Migration [`sql/07_expand_source_check.sql`](sql/07_expand_source_check.sql) widens it to six.
+
+### Emails with no links in the plain text (bug + fix)
+- **Broke:** the next run read Monster and Handshake emails but found **0 job links** in them. Monster's emails have **no plain-text version at all** (HTML only), and Handshake's plain text lists the jobs but leaves the links out. The AI only sees the plain text, so it had nothing to point to.
+- **Fix:** when the plain text has no links, **Slim emails for AI** now converts the HTML version to text and keeps each link right after its words.
+- **Second issue:** Monster wraps each job link in an encoded tracking link that ends in `/signature`. The decoder expected `.signature`, so it read garbage. It now splits on either, reads the real link, and keeps only links that carry a job ID (skipping resume, settings and app-store links). Published as **v9**.
+- **Tested first:** before publishing, I ran the new code against the failed run's real emails right in the browser: 2 to 22 job links per Monster email, 11 to 20 per Handshake email, 7 for LandOffer.
+- **Result:** a manual run read **13 emails** → 162 jobs → 94 unique → **92 new jobs** scored and saved in 4m 21s, and all 13 emails moved to Trash.
+- **Lesson:** job boards change their emails without notice. A quick look at the inbox every week or two catches what the agent quietly misses.
+
+**Day 12 time:** about 1 hour 30 minutes · **Running total:** about 17 hours 19 minutes

@@ -10,11 +10,11 @@ Built with **n8n** (self-hosted in Docker), the **OpenAI API**, **PostgreSQL**, 
 
 ## 💡 The problem
 
-Job alerts from LinkedIn, Indeed, Dice and Monster were flooding my inbox: dozens of emails a day, hundreds of listings, mostly repeats and poor fits. Reading them all by hand took real time, and good matches got buried.
+Job alerts from LinkedIn, Indeed, Dice, Monster, Handshake and LandOffer were flooding my inbox: dozens of emails a day, hundreds of listings, mostly repeats and poor fits. Reading them all by hand took real time, and good matches got buried.
 
 ## ✅ What the agent does
 
-1. **Reads** new job alert emails from Gmail (LinkedIn, Indeed, Dice, Monster)
+1. **Reads** new job alert emails from Gmail (LinkedIn, Indeed, Dice, Monster, Handshake, LandOffer), reading the HTML version when an email's plain text has no links
 2. **Extracts** every job listing with AI (title, company, location, work type, salary, apply link)
 3. **Verifies** every apply link: the AI returns a link *number*, and code looks up the real URL, so the AI can never invent or miscopy a link
 4. **Removes repeats** (the same job across several alerts) and **skips jobs already in the database** before scoring
@@ -147,12 +147,12 @@ Schema changes are versioned migrations in [`sql/`](sql/).
 
 | Metric | Value |
 |---|---|
-| Alert emails processed | 120+ |
-| Unique jobs tracked | 500+ |
+| Alert emails processed | 180+ |
+| Unique jobs tracked | 700+ |
 | Typical daily run | **~3 minutes**, fully automatic |
 | Initial backlog run (75 emails, 743 listings) | 39 minutes |
 | **Total OpenAI cost** (build + backlog) | **$0.18** (about 1–2¢ per typical day) |
-| **Build time** | ~16 hours ([BUILD_LOG.md](BUILD_LOG.md)) |
+| **Build time** | ~17 hours ([BUILD_LOG.md](BUILD_LOG.md)) |
 
 ---
 
