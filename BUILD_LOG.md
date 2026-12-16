@@ -19,7 +19,11 @@ Time tracked task-by-task in a live tracker. Times are estimated from session ti
 | Dec 4, 2026 | 2h 02m | 14h 31m |
 | Dec 7, 2026 | 15m | 14h 46m |
 | Dec 8, 2026 | 1h 03m | 15h 49m |
-| Dec 9, 2026 | 1h 30m | **17h 19m** |
+| Dec 9, 2026 | 1h 30m | 17h 19m |
+| Dec 11, 2026 | 20m | 17h 39m |
+| Dec 13, 2026 | 15m | 17h 54m |
+| Dec 15, 2026 | 15m | 18h 09m |
+| Dec 16, 2026 | 45m | **18h 54m** |
 
 ## ⏱️ Run Log
 
@@ -27,6 +31,15 @@ How long the agent takes to run, and what each run did. Run times come from n8n'
 
 | Date | Type | Alert emails | Jobs found | Unique jobs scored | New jobs saved | Run time |
 |---|---|---|---|---|---|---|
+| Dec 16, 2026 | Manual run after adding Glassdoor (v12) | 12 | 27 | 20 (of 22 unique) | 20 | 1m 21s |
+| Dec 16, 2026 | Manual run after reconnecting Gmail | 31 | 355 | 54 (of 150 unique) | 54 | 4m 09s |
+| Dec 16, 2026 | Scheduled runs (2 PM, 3 PM): failed, Gmail sign-in expired | – | – | – | 0 | 22s each |
+| Dec 15, 2026 | Manual run after Gmail retries (v11) | 26 | 172 | 60 (of 138 unique) | 60 | 6m 07s |
+| Dec 15, 2026 | Scheduled run (11:00 AM): failed, Gmail connection dropped | – | – | – | 0 | 29s |
+| Dec 14, 2026 | Scheduled run (10:00 AM) | 21 | 206 | 46 (of 133 unique) | 46 | 3m 56s |
+| Dec 13, 2026 | Scheduled run (12:00 PM) | 46 | 435 | 115 (of 213 unique) | 115 | 7m 24s |
+| Dec 10, 2026 | Scheduled run (2:00 PM), after three DNS failures | 20 | 213 | 77 (of 170 unique) | 77 | 5m 04s |
+| Dec 10, 2026 | Scheduled runs (11 AM, 12 PM, 1 PM): failed, DNS error in Docker | – | – | – | 0 | 5s each |
 | Dec 9, 2026 | Manual run after the HTML fallback + Monster link fix (v9) | 13 | 162 | 92 (of 94 unique) | 92 | 4m 21s |
 | Dec 9, 2026 | Manual runs (3:34, 3:36 PM): failed, a paste error in the Slim step, then the database source rule | 13 | 6 | – | 0 | <1m each |
 | Dec 9, 2026 | Scheduled run (11:00 AM) | 10 | 70 | 33 (of 69 unique) | 33 | 3m 55s |
@@ -323,3 +336,63 @@ docker run -d --name n8n --restart unless-stopped -p 5678:5678 -e GENERIC_TIMEZO
 - **Lesson:** job boards change their emails without notice. A quick look at the inbox every week or two catches what the agent quietly misses.
 
 **Day 12 time:** about 1 hour 30 minutes · **Running total:** about 17 hours 19 minutes
+
+---
+
+## Day 13: Thursday, Dec 10 – Friday, Dec 11, 2026
+
+### Late report: DNS inside Docker
+- **Broke:** the laptop started around 10 AM, but the 11 AM, 12 PM and 1 PM runs all failed at **Get job alert emails** with "The DNS server returned an error." The laptop was online, but Docker's own network couldn't look up Gmail's address yet.
+- **Self-healed:** Docker refreshed its settings, and the 2 PM run saved 77 new jobs. n8n doesn't make up missed runs, so the 10 AM slot (laptop off) was simply skipped.
+
+### Scoring: targeting 0–2 years of experience (v10)
+- **Problem:** some top matches were really mid-level (3–5 years). The AI only sees what the alert email shows (title, company, location, pay), never the full description, and the profile listed 10+ years of business experience, so mid-level roles looked like a fit.
+- **Fix:** added an **Experience level** section to the scoring prompt. Senior signals (Senior, Lead, Principal, Staff, Manager, Architect, level III+) cap the score at 45; mid-level signals (level II, "3+ years") cap it at 60; very high pay ($130k+) caps it at 70; entry signals (Junior, Associate, Apprentice) add a few points. The match reason now says when the level lowered a score.
+- **Result (first run with it):** Lead AI Automation Engineer **40**, Senior GenAI Solutions Architect **45**, Principal Data Analyst **45**. Before, titles like these scored in the 80s.
+- **Next, if needed:** open the full posting only for jobs scoring 75+, to catch "3–5 years" hidden in the description.
+
+**Day 13 time:** about 20 minutes · **Running total:** about 17 hours 39 minutes
+
+---
+
+## Day 14: Sunday, Dec 13, 2026
+
+### Power BI refresh error (bug + fix)
+- **Broke:** Refresh failed: *Column 'Company' in table 'Applications' contains a duplicate value.* Power BI had linked the two tables by company as **one-to-many**, assuming each company appears once in the application tracker. Two applications to the same company broke that rule, and the jobs table error was fallout from the cancelled refresh.
+- **Fix:** changed the relationship to **many-to-many** (same filter direction). Refresh works again.
+- Power BI Desktop has no refresh-on-open option, so the routine is: start Docker, open the file, click **Refresh**.
+
+### Cost monitoring
+- Set the OpenAI monthly budget to **$5** (was $100), with email alerts at **$2** and **$4**. Hard limit left off so the agent never stops mid-month. Spend so far: about **$0.30 a month**.
+
+**Day 14 time:** about 15 minutes · **Running total:** about 17 hours 54 minutes
+
+---
+
+## Day 15: Tuesday, Dec 15, 2026
+
+### Gmail connection dropped (bug + fix, v11)
+- **Broke:** the first run after starting the laptop failed at **Get job alert emails**: "The connection to the server was closed unexpectedly." Same pattern as Dec 10: the network wasn't settled yet.
+- **Fix:** turned on **Retry On Fail** for the Gmail step: 5 tries, 5 seconds apart (n8n's maximum). Safe to retry because the step only reads email.
+- **Result:** a manual run read **26 emails** → 172 jobs → **60 new jobs** saved in 6m 07s.
+
+**Day 15 time:** about 15 minutes · **Running total:** about 18 hours 9 minutes
+
+---
+
+## Day 16: Wednesday, Dec 16, 2026
+
+### Gmail sign-in expired again
+- **Broke:** the 2 PM and 3 PM runs failed: the Gmail credential "needs to be reconnected." The n8n credential page still said **Account connected**, but Google had expired the sign-in behind it.
+- **Checked:** the Google Cloud console shows the app **In production**. The Dec 8 sign-in still lasted almost exactly 7 days, so it was most likely issued before the Production change took effect. Google doesn't upgrade a sign-in it already issued.
+- **Fix:** reconnected with **Switch account** (the first sign-in made while the app was definitely in Production) and ran the report manually: 31 emails, 54 new jobs.
+- **Follow-up:** check on Dec 23–24 that it's still running. If it expires again, switch the Gmail step to a **Gmail App Password**, which doesn't expire.
+
+### New job board: Glassdoor (v12)
+- Glassdoor sends jobs from two addresses: `noreply@` (job alerts and "great fit" digests) and `info@` (recruiter picks). Most emails are HTML-only, which the HTML fallback from Day 12 already handles.
+- Every Glassdoor job link carries a job ID. The Slim step turns it into a short, clean job link and drops the tracking.
+- **Changes:** migration [`sql/08_add_glassdoor_source.sql`](sql/08_add_glassdoor_source.sql), a Glassdoor source label and link rule in **Slim emails for AI**, and both senders in the Gmail search.
+- **Tested first:** before publishing, the link rule was checked against 12 real Glassdoor emails: 1 to 5 jobs per job email, each label right next to its job title.
+- **Result:** a manual run read **12 Glassdoor emails** → 27 jobs → **20 new jobs** saved, top match **85**, and all 12 emails moved to Trash.
+
+**Day 16 time:** about 45 minutes · **Running total:** about 18 hours 54 minutes

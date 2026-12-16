@@ -10,15 +10,15 @@ Built with **n8n** (self-hosted in Docker), the **OpenAI API**, **PostgreSQL**, 
 
 ## 💡 The problem
 
-Job alerts from LinkedIn, Indeed, Dice, Monster, Handshake and LandOffer were flooding my inbox: dozens of emails a day, hundreds of listings, mostly repeats and poor fits. Reading them all by hand took real time, and good matches got buried.
+Job alerts from LinkedIn, Indeed, Dice, Monster, Glassdoor, Handshake and LandOffer were flooding my inbox: dozens of emails a day, hundreds of listings, mostly repeats and poor fits. Reading them all by hand took real time, and good matches got buried.
 
 ## ✅ What the agent does
 
-1. **Reads** new job alert emails from Gmail (LinkedIn, Indeed, Dice, Monster, Handshake, LandOffer), reading the HTML version when an email's plain text has no links
+1. **Reads** new job alert emails from Gmail (LinkedIn, Indeed, Dice, Monster, Glassdoor, Handshake, LandOffer), reading the HTML version when an email's plain text has no links
 2. **Extracts** every job listing with AI (title, company, location, work type, salary, apply link)
 3. **Verifies** every apply link: the AI returns a link *number*, and code looks up the real URL, so the AI can never invent or miscopy a link
 4. **Removes repeats** (the same job across several alerts) and **skips jobs already in the database** before scoring
-5. **Scores** each new job 0–100 against my resume and target roles, assigns a lane (**Primary** = AI automation roles, **Safety** = Data Analyst roles), and explains why in one sentence
+5. **Scores** each new job 0–100 against my resume and target roles (senior and mid-level titles capped, since I'm targeting 0–2 year roles), assigns a lane (**Primary** = AI automation roles, **Safety** = Data Analyst roles), and explains why in one sentence
 6. **Saves** everything to PostgreSQL with duplicate protection
 7. **Moves processed alerts to Trash**, only *after* their jobs are safely saved
 8. **Emails me one daily report**: the 10 best AI automation jobs + 5 best Data Analyst jobs **I haven't seen yet**, with apply links
@@ -147,12 +147,12 @@ Schema changes are versioned migrations in [`sql/`](sql/).
 
 | Metric | Value |
 |---|---|
-| Alert emails processed | 180+ |
-| Unique jobs tracked | 700+ |
+| Alert emails processed | 330+ |
+| Unique jobs tracked | 1,000+ |
 | Typical daily run | **~3 minutes**, fully automatic |
 | Initial backlog run (75 emails, 743 listings) | 39 minutes |
 | **Total OpenAI cost** (build + backlog) | **$0.18** (about 1–2¢ per typical day) |
-| **Build time** | ~17 hours ([BUILD_LOG.md](BUILD_LOG.md)) |
+| **Build time** | ~19 hours ([BUILD_LOG.md](BUILD_LOG.md)) |
 
 ---
 
